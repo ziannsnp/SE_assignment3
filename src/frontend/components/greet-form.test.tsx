@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-
-import { GreetForm } from "./greet-form";
+import { GreetForm } from "@/components/greet-form";
 
 describe("GreetForm", () => {
   beforeEach(() => {
