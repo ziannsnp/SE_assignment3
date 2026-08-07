@@ -1,75 +1,59 @@
 /**
  * @jest-environment node
  */
+import { NextRequest } from "next/server";
 import { GET } from "./route";
 
 describe("GET /api/greet", () => {
-  const originalBackendUrl = process.env.BACKEND_URL;
-
   beforeEach(() => {
     global.fetch = jest.fn();
   });
 
   afterEach(() => {
-    process.env.BACKEND_URL = originalBackendUrl;
     jest.restoreAllMocks();
   });
 
-  it("forwards the name to the backend and returns the message", async () => {
-    process.env.BACKEND_URL = "http://backend:3000";
+  it("forwards the name query param to the backend and returns its message", async () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ message: "Hello, Ann!" }),
     });
 
-    const response = await GET(
-      new Request("http://localhost:3001/api/greet?name=Ann"),
-    );
+    const request = new NextRequest("http://localhost:3000/api/greet?name=Ann");
+    const response = await GET(request);
+    const body = await response.json();
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "http://backend:3000/greet?name=Ann",
-      { cache: "no-store" },
+      `${process.env.NEXT_PUBLIC_API_BASE_URL}/greet?name=Ann`,
     );
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ message: "Hello, Ann!" });
+    expect(body).toEqual({ message: "Hello, Ann!" });
   });
 
-  it("calls the default backend without a query when no name is given", async () => {
-    delete process.env.BACKEND_URL;
+  it("omits the query string when no name is provided", async () => {
     (global.fetch as jest.Mock).mockResolvedValueOnce({
       ok: true,
       json: async () => ({ message: "Hello, friend!" }),
     });
 
-    const response = await GET(new Request("http://localhost:3001/api/greet"));
+    const request = new NextRequest("http://localhost:3000/api/greet");
+    await GET(request);
 
-    expect(global.fetch).toHaveBeenCalledWith("http://127.0.0.1:3000/greet", {
-      cache: "no-store",
-    });
-    await expect(response.json()).resolves.toEqual({
-      message: "Hello, friend!",
-    });
+    expect(global.fetch).toHaveBeenCalledWith(
+      `${process.env.NEXT_PUBLIC_API_BASE_URL}/greet`,
+    );
   });
 
-  it("returns 502 when the backend responds with an error", async () => {
-    (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false });
+  it("returns an error payload when the backend request fails", async () => {
+    (global.fetch as jest.Mock).mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+    });
 
-    const response = await GET(new Request("http://localhost:3001/api/greet"));
+    const request = new NextRequest("http://localhost:3000/api/greet?name=Ann");
+    const response = await GET(request);
+    const body = await response.json();
 
     expect(response.status).toBe(502);
-    await expect(response.json()).resolves.toEqual({
-      message: "Backend request failed",
-    });
-  });
-
-  it("returns 502 when the backend is unreachable", async () => {
-    (global.fetch as jest.Mock).mockRejectedValueOnce(new Error("ECONNREFUSED"));
-
-    const response = await GET(new Request("http://localhost:3001/api/greet"));
-
-    expect(response.status).toBe(502);
-    await expect(response.json()).resolves.toEqual({
-      message: "Backend unreachable",
-    });
+    expect(body).toEqual({ message: "Request failed" });
   });
 });

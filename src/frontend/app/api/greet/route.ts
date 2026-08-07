@@ -1,28 +1,20 @@
-const DEFAULT_BACKEND_URL = "http://127.0.0.1:3000";
+import { NextRequest, NextResponse } from "next/server";
 
-/**
- * Proxies the greeting request to the Go backend so the browser only ever
- * talks to the Next.js origin and no CORS configuration is needed.
- */
-export async function GET(request: Request) {
-  const name = new URL(request.url).searchParams.get("name") ?? "";
-  const backendUrl = process.env.BACKEND_URL ?? DEFAULT_BACKEND_URL;
+export async function GET(request: NextRequest) {
+  const name = request.nextUrl.searchParams.get("name");
   const query = name ? `?name=${encodeURIComponent(name)}` : "";
 
-  try {
-    const response = await fetch(`${backendUrl}/greet${query}`, {
-      cache: "no-store",
-    });
+  const response = await fetch(
+    `${process.env.NEXT_PUBLIC_API_BASE_URL}/greet${query}`,
+  );
 
-    if (!response.ok) {
-      return Response.json(
-        { message: "Backend request failed" },
-        { status: 502 },
-      );
-    }
-
-    return Response.json(await response.json());
-  } catch {
-    return Response.json({ message: "Backend unreachable" }, { status: 502 });
+  if (!response.ok) {
+    return NextResponse.json(
+      { message: "Request failed" },
+      { status: response.status },
+    );
   }
+
+  const data = await response.json();
+  return NextResponse.json(data);
 }
