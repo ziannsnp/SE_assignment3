@@ -7,6 +7,10 @@ concurrency:
 
 jobs:
   pre-check:
+    # format-and-fix in pre.yml pushes auto-format commits back to the branch,
+    # so the calling job has to grant contents: write for it to inherit.
+    permissions:
+      contents: write
     uses: ./.github/workflows/pre.yml
   frontend-quality-gates:
     needs:
